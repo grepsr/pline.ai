@@ -23,12 +23,11 @@
   "interface": {
     "displayName": "pline.ai",
     "shortDescription": "Web scraping, crawling, search",
-    "longDescription": "Fetch any web page as Markdown, HTML, a screenshot, or JSON extracted to a prompt or schema; scrape lists of URLs and crawl whole sites as background jobs; discover a site's URLs; and run web searches. pline.ai handles blocked pages, retries, JavaScript rendering, and proxies on its side, so there is nothing to configure per site. Sign in with your pline.ai account and choose the workspace to use; usage counts against that workspace's plan. The bundled skill tells the model when to scrape, batch, crawl, or map, how to scope crawls, reuse sessions, and follow long-running jobs to completion.",
+    "longDescription": "Fetch any web page as Markdown, HTML, or a screenshot; scrape lists of URLs and crawl whole sites as background jobs; discover a site's URLs; and run web searches. pline.ai handles blocked pages, retries, JavaScript rendering, and proxies on its side, so there is nothing to configure per site. Sign in with your pline.ai account and choose the workspace to use; usage counts against that workspace's plan. The bundled skill tells the model when to scrape, batch, crawl, or map, how to scope crawls, reuse sessions, and follow long-running jobs to completion.",
     "developerName": "Grepsr",
     "category": "Data & Analytics",
     "capabilities": [
       "Scrape web pages",
-      "Extract structured JSON from pages",
       "Batch-scrape URL lists",
       "Crawl websites",
       "Map site URLs",
@@ -58,10 +57,10 @@
               "expected_behavior": "Returns the Example Domain page as Markdown, including its heading and the link to more information."
             },
             {
-              "description": "Extract structured data from a page",
-              "prompt": "Extract the page title and every link (text and URL) from https://www.iana.org/domains as JSON.",
+              "description": "List the links on a page",
+              "prompt": "List the page title and every link (text and URL) on https://www.iana.org/domains.",
               "tools_triggered": "scrape",
-              "expected_behavior": "Returns JSON with the page title and a list of links with their text and absolute URLs, taken from the page."
+              "expected_behavior": "Scrapes the page and returns its title and a list of links with their text and absolute URLs, taken from the page."
             },
             {
               "description": "Batch-scrape a list of URLs",

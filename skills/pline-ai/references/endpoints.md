@@ -14,7 +14,7 @@ rather than silently ignored:
 | `POST /scrape` | snake_case |
 | `POST /map` | camelCase |
 | `POST /crawl` | camelCase (except `output.clean_html`; the nested `scrape` object is snake_case) |
-| `POST /batch/scrape` | camelCase (`jsRender`, `proxyStrategy`), except `only_main_content`, `session_id`, `schema` |
+| `POST /batch/scrape` | camelCase (`jsRender`, `proxyStrategy`), except `only_main_content`, `session_id` |
 | `GET /serp` | snake_case query params |
 
 Only the fields listed in this document are part of the interface. Request headers, timeouts,
@@ -41,8 +41,6 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `session_id` | string | generated | alias `session`; see Sessions |
 | `tag` | string \| string[] | `[]` | ≤25 tags, 1–25 chars each, `[A-Za-z0-9._-]` |
 | `actions` | object[] | `[]` | see Actions; any action implies a browser |
-| `prompt` | string | — | ≤16384 chars, for `output: ["json"]` |
-| `schema` | object | — | ≤65536 bytes, lenient shape (not strict JSON Schema) |
 
 **`js_render`** constrains which fetch modes are eligible; it is not a mode selection.
 
@@ -69,12 +67,9 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `markdown` | `markdown` | Markdown conversion, good LLM input |
 | `screenshot` | `screenshot` | temporary signed image URL, viewport only |
 | `screenshot_full_page` | `screenshot_full_page` | temporary signed image URL, full page |
-| `json` | `json` | AI extraction driven by `prompt` and/or `schema` |
 
-Rules: `json` requires `prompt` or `schema`. `screenshot` and `screenshot_full_page` are mutually
-exclusive. Screenshot output requires a browser, so it cannot be combined with `js_render: false`.
-A list-shaped `schema` switches JSON extraction into listing mode: the page is chunked and one
-concatenated array is returned.
+Rules: `screenshot` and `screenshot_full_page` are mutually exclusive. Screenshot output requires a
+browser, so it cannot be combined with `js_render: false`.
 
 ### Actions
 
@@ -109,8 +104,10 @@ A flat object. There is no nested wrapper and no diagnostics block.
   "session_id": "my-session-abc123",
   "effective_geolocation": {"country": "US", "city": "New York"},
   "final_url": "https://example.com/pricing",
-  "site_tier": "standard",
+  "site_tier": "basic",
+  "proxy_tier": "basic",
   "status": 200,
+  "meta_data": {"credits_used": 1},
   "data": {"markdown": "# Pricing\n\n## Starter\n$9/mo..."}
 }
 ```
@@ -121,8 +118,12 @@ A flat object. There is no nested wrapper and no diagnostics block.
 | `session_id` | the session used; send it back to reuse state (see Sessions) |
 | `effective_geolocation` | country and, when known, city the request appeared to come from; `null` when none was selected |
 | `final_url` | URL after redirects or browser navigation |
-| `site_tier` | difficulty classification of the target, e.g. `standard`, `premium` |
-| `status` | HTTP status of the returned page |
+| `site_tier` | `advanced` when the page was rendered in a browser, `basic` otherwise |
+| `proxy_tier` | proxy cost tier of the successful attempt: `basic` or `premium`; `null` when no attempt succeeded |
+| `status` | HTTP status of the target page. A blocked or failed fetch still returns HTTP 200 with this set to the failure status (502 when no response was received) |
+| `partial` | `true` when the page was still loading at the deadline and `data` holds what had rendered; absent otherwise |
+| `partial_reason` | with `partial`: `browser_deadline` or `navigation_timeout` |
+| `meta_data.credits_used` | credits charged for this request; `0` when the target answered with an error status other than a plain 404 |
 | `data` | one key per requested output, named per the output table |
 
 Screenshot outputs put a signed, expiring image URL in `data`; download it promptly.
@@ -226,8 +227,6 @@ returns `202` immediately.
 | `session_id` | string | — | snake_case; applies to every URL |
 | `tag` | string[] | `[]` | list only |
 | `actions` | object[] | `[]` | |
-| `prompt` | string | — | required with `json` output unless `schema` is set |
-| `schema` | object | — | |
 | `scheduleToCloseTimeoutSecs` | int | `86400` | |
 | `heartbeatTimeoutSecs` | int | `30` | |
 
@@ -244,7 +243,7 @@ counterparts. On completion `s3PresignedUrls` maps each requested format to a si
  "finalUrl": "https://example.com/a", "output": "# A\n...", "error": null}
 ```
 
-`output` holds that file's format (Markdown text, HTML, a links array, or the extracted JSON).
+`output` holds that file's format (Markdown text, HTML, or a links array).
 Failed items have `success: false` and a message in `error`.
 
 ---
