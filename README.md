@@ -253,7 +253,7 @@ Open your working project in Codex. In the CLI or IDE extension, use `/skills` t
 or type `$pline-ai` in your prompt:
 
 ```text
-$pline-ai Extract the product name and price from https://example.com/product as JSON.
+$pline-ai Get the product name and price from https://example.com/product.
 ```
 
 In the desktop interface, select the installed skill from its skills picker; the current ChatGPT
@@ -387,7 +387,7 @@ Prefix these requests with your client's invocation from the table above:
 | Request | What the skill should do |
 |---|---|
 | "Read this page and save the Markdown under `./pages`." | Scrape once and save text locally. |
-| "Extract each product's name, price, and URL from this page as JSON." | Supply an extraction prompt or schema with JSON output. |
+| "List each product's name, price, and URL from this page." | Scrape the page as Markdown and pull the fields from it. |
 | "Scrape the URLs in `urls.txt`; download the finished batch into `./results`." | Start a batch, report its ID, poll, and download JSONL artifacts. |
 | "Map this site, then crawl at most 20 pages as Markdown." | Discover URLs, respect the page limit, and return the crawl ID and ZIP artifacts. |
 | "Search for these terms and return the result URLs." | Use the search endpoint (`serp` in the CLI). |

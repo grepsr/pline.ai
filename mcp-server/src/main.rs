@@ -44,8 +44,6 @@ only when a site keeps failing and the caller accepts higher cost.
 `new_session=true` unless a fresh identity is actually wanted.
 - Prefer `markdown` for reading or LLM input; `html` only when markup matters. Pass `save_dir` for \
 anything but small pages when the server runs locally.
-- Use `json` output only when the user explicitly asks for JSON output or AI extraction; otherwise \
-fetch `markdown` or `html` and work from that content.
 - Quote `request_id` when reporting a problem. Read `pline://guide` for the full guidance and \
 `pline://reference` for every field and constraint.
 
@@ -211,9 +209,8 @@ fn default_num_results() -> u32 {
 #[derive(Debug, Deserialize, JsonSchema)]
 struct FetchOptions {
     /// Formats to return, any combination of html, clean_html, links, markdown, clean_markdown, screenshot,
-    /// screenshot_full_page, json. Default ["html"]. Returned under `data` as html_body, clean_html,
-    /// links, markdown, screenshot, screenshot_full_page, json. Request json only when the user
-    /// explicitly asks for JSON output or AI extraction.
+    /// screenshot_full_page. Default ["html"]. Returned under `data` as html_body, clean_html,
+    /// links, markdown, clean_markdown, screenshot, screenshot_full_page.
     #[serde(default)]
     output: Option<Vec<String>>,
     /// JavaScript rendering, three-way. Unset (default): the service decides, escalating to a browser
@@ -227,7 +224,7 @@ struct FetchOptions {
     /// premium: start at the strongest, costliest tier.
     #[serde(default)]
     proxy_strategy: Option<ProxyStrategy>,
-    /// Strip navigation, footer, and ads from clean_html, links, markdown, and json input.
+    /// Strip navigation, footer, and ads from clean_html, links, and markdown.
     #[serde(default = "default_true")]
     only_main_content: bool,
     /// Fetch as a visitor from this 2-letter ISO country, e.g. "US".
@@ -242,15 +239,6 @@ struct FetchOptions {
     /// action implies a browser and method GET. See pline://reference for the full table.
     #[serde(default)]
     actions: Option<Vec<Value>>,
-    /// Extraction instructions for output json (max 16384 chars).
-    #[serde(default)]
-    prompt: Option<String>,
-    /// Desired JSON shape for output json; lenient, not strict JSON Schema, e.g.
-    /// {"name":"string","price":"number"}. A list-shaped schema extracts a listing page and returns
-    /// an array.
-    #[serde(default)]
-    #[schemars(schema_with = "json_shape_schema")]
-    schema: Option<Value>,
     /// Request timeout in milliseconds (1000-60000).
     #[serde(default)]
     timeout: Option<u64>,
@@ -269,11 +257,6 @@ struct FetchOptions {
     body: Option<Value>,
 }
 
-/// `schema` for JSON output: an object shape, or a one-element array of one for listing pages.
-fn json_shape_schema(_: &mut SchemaGenerator) -> Schema {
-    json_schema!({ "type": ["object", "array", "null"], "default": null })
-}
-
 /// `body` for POST/PUT/DELETE targets: a JSON object or a raw string.
 fn request_body_schema(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": ["object", "string", "null"], "default": null })
@@ -289,8 +272,6 @@ impl FetchOptions {
             geolocation: self.geolocation.as_deref(),
             tag: self.tag.as_ref(),
             actions: self.actions.as_deref(),
-            prompt: self.prompt.as_deref(),
-            schema: self.schema.as_ref(),
             timeout: self.timeout,
             wait_selector: self.wait_selector.as_deref(),
             wait_ms: self.wait_ms,
@@ -617,7 +598,9 @@ impl PlineServer {
     /// Fetch one page synchronously and return its content in the requested formats (POST /scrape).
     ///
     /// Returns the flat pline.ai response: data (keyed by output), status (the page's HTTP status),
-    /// final_url, session_id, request_id, effective_geolocation, site_tier. A 200 with empty data is a
+    /// meta_data.credits_used (credits charged for this request), final_url, session_id,
+    /// request_id, effective_geolocation, site_tier, proxy_tier, and partial/partial_reason when
+    /// the page was still loading at the deadline. A 200 with empty data is a
     /// soft failure: retry with js_render=true if it was unset, or drop a proxy_strategy pin. The
     /// session returned is remembered per host and reused on the next scrape of that host.
     ///

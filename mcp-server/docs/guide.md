@@ -21,7 +21,7 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
 ## Scraping a page
 
 - `output`: `html` (default), `clean_html`, `links`, `markdown`, `clean_markdown`, `screenshot`,
-  `screenshot_full_page`, `json`, in any combination. Prefer `markdown` when the content is for
+  `screenshot_full_page`, in any combination. Prefer `markdown` when the content is for
   reading or for an LLM; `html` only when markup matters.
 - `js_render` is a three-way choice. **Leave it unset** and pline.ai decides per page,
   escalating to a browser only when a plain fetch comes back empty or as a JavaScript shell. `true`
@@ -33,10 +33,6 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
   `premium`. Leave it unset and pline.ai escalates through the tiers only as far as a site
   requires. Pin `basic` for sites you know are open to keep cost down; pin `premium`
   when a site keeps failing under `auto` and the user accepts the higher cost.
-- `prompt` / `schema`: with `json` output, extract structured data. One of the two is required. A
-  list-shaped schema makes it a listing extraction and returns an array. Use `json` output only
-  when the user explicitly asks for JSON output or AI extraction; otherwise fetch `markdown` or
-  `html` and work from that content, even when the task is to pull out fields.
 - `geolocation`: fetch the page as a visitor from that country.
 - `actions`: click/type/scroll before capture. Any action implies a browser and `GET` only.
 - `timeout`: per-request deadline in milliseconds (1000-60000). `wait_selector` and `wait_ms` add
@@ -47,9 +43,12 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
 - `request_id`: your own correlation id, echoed back as `request_id`.
 
 The response is a flat object: `data` (keyed by output: `html_body`, `clean_html`, `links`,
-`markdown`, `clean_markdown`, `json`, `screenshot`, `screenshot_full_page`), `status` (the page's HTTP status),
-`final_url`, `session_id`, `request_id`, `effective_geolocation`, and `site_tier`. Quote
-`request_id` when reporting a problem to the user or the service owner.
+`markdown`, `clean_markdown`, `screenshot`, `screenshot_full_page`), `status` (the page's HTTP status),
+`meta_data.credits_used` (credits charged for this request), `final_url`, `session_id`,
+`request_id`, `effective_geolocation`, `site_tier`, `proxy_tier`, and `partial`/`partial_reason`
+when the page was still loading at the deadline. To pull fields out of a page, fetch `markdown`
+or `html` and work from that content. Quote `request_id` when reporting a problem to the user or
+the service owner.
 
 ## Sessions: the main cost lever
 

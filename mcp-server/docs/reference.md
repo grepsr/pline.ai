@@ -42,8 +42,6 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `timeout` | int | — | milliseconds, 1000–60000 |
 | `wait_selector` | string | — | CSS selector to wait for in browser mode |
 | `wait_ms` | int | — | extra browser settle wait, 0–60000 ms |
-| `prompt` | string | — | ≤16384 chars, for `output: ["json"]` |
-| `schema` | object | — | ≤65536 bytes, lenient shape (not strict JSON Schema) |
 
 **`js_render`** constrains which fetch modes are eligible; it is not a mode selection.
 
@@ -71,12 +69,9 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `clean_markdown` | `clean_markdown` | Markdown with links, URLs, and images removed |
 | `screenshot` | `screenshot` | temporary signed image URL, viewport only |
 | `screenshot_full_page` | `screenshot_full_page` | temporary signed image URL, full page |
-| `json` | `json` | AI extraction driven by `prompt` and/or `schema` |
 
-Rules: `json` requires `prompt` or `schema`. `screenshot` and `screenshot_full_page` are mutually
-exclusive. Screenshot output requires a browser, so it cannot be combined with `js_render: false`.
-A list-shaped `schema` switches JSON extraction into listing mode: the page is chunked and one
-concatenated array is returned.
+Rules: `screenshot` and `screenshot_full_page` are mutually exclusive. Screenshot output requires a
+browser, so it cannot be combined with `js_render: false`.
 
 ### Actions
 
@@ -111,8 +106,10 @@ A flat object. There is no nested wrapper and no diagnostics block.
   "session_id": "my-session-abc123",
   "effective_geolocation": {"country": "US", "city": "New York"},
   "final_url": "https://example.com/pricing",
-  "site_tier": "standard",
+  "site_tier": "basic",
+  "proxy_tier": "basic",
   "status": 200,
+  "meta_data": {"credits_used": 1},
   "data": {"markdown": "# Pricing\n\n## Starter\n$9/mo..."}
 }
 ```
@@ -123,8 +120,12 @@ A flat object. There is no nested wrapper and no diagnostics block.
 | `session_id` | the session used; send it back to reuse state (see Sessions) |
 | `effective_geolocation` | country and, when known, city the request appeared to come from; `null` when none was selected |
 | `final_url` | URL after redirects or browser navigation |
-| `site_tier` | difficulty classification of the target, e.g. `standard`, `premium` |
-| `status` | HTTP status of the returned page |
+| `site_tier` | `advanced` when the page was rendered in a browser, `basic` otherwise |
+| `proxy_tier` | proxy cost tier of the successful attempt: `basic` or `premium`; `null` when no attempt succeeded |
+| `status` | HTTP status of the target page. A blocked or failed fetch still returns HTTP 200 with this set to the failure status (502 when no response was received) |
+| `partial` | `true` when the page was still loading at the deadline and `data` holds what had rendered; absent otherwise |
+| `partial_reason` | with `partial`: `browser_deadline` or `navigation_timeout` |
+| `meta_data.credits_used` | credits charged for this request; `0` when the target answered with an error status other than a plain 404 |
 | `data` | one key per requested output, named per the output table |
 
 Screenshot outputs put a signed, expiring image URL in `data`; download it promptly.
@@ -180,7 +181,7 @@ Link-following crawl. Runs in the background, survives restarts, returns `202` i
 
 `scrape` is forwarded to each page fetch and accepts the shared `POST /scrape` options with the same
 names and meaning, including `output`, `js_render`, `proxy_strategy`, `geolocation`,
-`only_main_content`, `actions`, `tag`, `timeout`, `wait_selector`, `wait_ms`, `prompt`, and `schema`. The
+`only_main_content`, `actions`, `tag`, `timeout`, `wait_selector`, and `wait_ms`. The
 crawler sets `url`, `method`, and `output` itself (`body` is dropped). `scrape.output` may be used
 instead of the top-level `output` with the same format names as `/scrape`; when both are present,
 top-level `output` wins.
@@ -233,8 +234,6 @@ returns `202` immediately.
 | `timeout` | int | — | request deadline in milliseconds, 1000–60000 |
 | `wait_selector` | string | — | CSS selector to wait for on browser-rendered pages |
 | `wait_ms` | int | — | extra browser settle wait in milliseconds, 0–60000 |
-| `prompt` | string | — | required with `json` output unless `schema` is set |
-| `schema` | object | — | |
 | `webhook` | object | — | `{url, headers, metadata, events}`; events are `started`, `completed`, or `failed` |
 | `email` | string | — | optional completion notification |
 | `scheduleToCloseTimeoutSecs` | int | `86400` | |
@@ -253,7 +252,7 @@ counterparts. On completion `s3PresignedUrls` maps each requested format to a si
  "finalUrl": "https://example.com/a", "output": "# A\n...", "error": null}
 ```
 
-`output` holds that file's format (Markdown text, HTML, a links array, or the extracted JSON).
+`output` holds that file's format (Markdown text, HTML, or a links array).
 Failed items have `success: false` and a message in `error`.
 
 ---

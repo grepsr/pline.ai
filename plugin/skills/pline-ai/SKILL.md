@@ -1,6 +1,6 @@
 ---
 name: pline-ai
-description: Use when fetching web pages, extracting HTML, Markdown, screenshots or structured JSON, scraping URL lists, crawling sites, discovering URLs, or searching through the pline.ai API.
+description: Use when fetching web pages, extracting HTML, Markdown or screenshots, scraping URL lists, crawling sites, discovering URLs, or searching through the pline.ai API.
 ---
 
 # pline.ai API
@@ -33,15 +33,14 @@ Prefer Markdown for reading. Leave `js_render` and `proxy_strategy` unset initia
 decides. `js_render=true` forces a browser; `js_render=false` forbids it and cannot be combined with
 actions or screenshots.
 
-Use `json` output only when the user explicitly asks for JSON output or AI extraction. Otherwise
-fetch Markdown or HTML and work from that content, even when the task is to pull out fields.
-JSON output requires `prompt` or `schema`.
+To pull fields out of a page, fetch Markdown or HTML and work from that content. Each scrape
+response reports what it cost in `meta_data.credits_used`.
 
 The server remembers a session per host and reuses it automatically; pass `new_session=true` only
 when a fresh identity is needed. Do not issue parallel calls that share one session.
 
-Scrape and batch accept `actions`, `prompt`, and `schema`. Crawl takes per-page options such as
-`actions`, `output`, and `js_render` directly, but has no `prompt` or `schema`.
+Scrape and batch accept `actions`. Crawl takes per-page options such as `actions`, `output`, and
+`js_render` directly.
 
 ## Background jobs and results
 

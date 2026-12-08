@@ -27,8 +27,8 @@ class MockAPI(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.requests.append((self.command, self.path, self.headers.get('x-api-key'), body))
         if self.path == '/scrape':
-            result = {'status': 200, 'session_id': 'smoke-session',
-                      'data': {'markdown': '# Test page', 'json': {'name': 'Example'}}}
+            result = {'status': 200, 'session_id': 'smoke-session', 'meta_data': {'credits_used': 3},
+                      'data': {'markdown': '# Test page'}}
         elif self.path in ('/crawl', '/batch/scrape'):
             result = {'id': '00000000-0000-0000-0000-000000000001'}
         elif self.path == '/map':
@@ -82,11 +82,12 @@ def check_skill(workdir, env):
                     ['crawl', 'status'], ['crawl', 'cancel'], ['batch', 'start'],
                     ['batch', 'status'], ['batch', 'cancel']]:
         cli(*command, '--help')
-    (caller / 'schema.json').write_text('{"name":"string"}')
-    cli('scrape', '--url', 'https://example.com', '--output', 'json',
-        '--schema', '@schema.json', '--session-file', '.pline-session-example', '--save', 'output')
-    assert MockAPI.requests[-1][3]['schema'] == {'name': 'string'}
-    assert json.loads((caller / 'output/json.json').read_text()) == {'name': 'Example'}
+    out = cli('scrape', '--url', 'https://example.com', '--output', 'markdown',
+              '--session-file', '.pline-session-example', '--save', 'output')
+    assert MockAPI.requests[-1][3]['output'] == ['markdown']
+    assert 'credits_used 3' in out, out
+    assert (caller / 'output/markdown.md').read_text() == '# Test page'
+    cli('scrape', '--url', 'https://example.com', '--prompt', 'x', success=False)
     cli('scrape', '--url', 'https://example.com/next', '--session-file', '.pline-session-example')
     assert MockAPI.requests[-1][3]['session_id'] == 'smoke-session'
     (caller / 'urls.txt').write_text('https://example.com/a\nhttps://example.com/b\n')
@@ -178,6 +179,10 @@ def check_mcp(workdir, env):
             for name, prop in tool['inputSchema'].get('properties', {}).items():
                 branches = prop.get('anyOf', []) + prop.get('oneOf', [])
                 assert 'type' in prop or any('type' in b for b in branches), (tool['name'], name)
+        for tool in tools:
+            if tool['name'] in ('scrape', 'batch_scrape_start'):
+                properties = tool['inputSchema'].get('properties', {})
+                assert not {'prompt', 'schema'} & set(properties), tool['name']
         assert {r['uri'] for r in rpc('resources/list', {}, 3)['resources']} == {'pline://guide', 'pline://reference'}
         for index, uri in enumerate(('pline://guide', 'pline://reference'), 4):
             assert 'pline.ai' in rpc('resources/read', {'uri': uri}, index)['contents'][0]['text']
@@ -185,6 +190,7 @@ def check_mcp(workdir, env):
             'url': 'https://example.com', 'output': ['markdown']}}, 8)
         assert not result.get('isError'), result
         assert result['structuredContent']['data']['markdown'] == '# Test page'
+        assert result['structuredContent']['meta_data']['credits_used'] == 3
         assert MockAPI.requests[-1][1] == '/scrape'
         result = rpc('tools/call', {'name': 'scrape', 'arguments': {
             'url': 'https://example.com', 'method': 'DELETE', 'output': ['markdown'],

@@ -1,6 +1,6 @@
 ---
 name: pline-ai
-description: Use when fetching web pages, extracting HTML, Markdown, screenshots or structured JSON, scraping URL lists, crawling sites, discovering URLs, or searching through the pline.ai API.
+description: Use when fetching web pages, extracting HTML, Markdown or screenshots, scraping URL lists, crawling sites, discovering URLs, or searching through the pline.ai API.
 ---
 
 # pline.ai API
@@ -46,18 +46,16 @@ Prefer Markdown for reading. Leave JavaScript rendering and proxy strategy unset
 the service decides. `--js-render` forces a browser; `--no-js-render` forbids it and cannot be
 combined with actions or screenshots. JSON-valued options accept inline JSON or `@file`.
 
-Use `json` output only when the user explicitly asks for JSON output or AI extraction. Otherwise
-fetch Markdown or HTML and work from that content, even when the task is to pull out fields.
-`--output json` requires `--prompt` or `--schema`.
+To pull fields out of a page, fetch Markdown or HTML and work from that content. Each scrape
+response reports what it cost in `meta_data.credits_used`.
 
 Reuse `--session-file` for repeated requests to one site; use one file per site and account.
 Do not issue parallel calls with the same session. MCP remembers sessions automatically;
 use `new_session=true` only when a fresh identity is needed.
 
-Scrape and batch accept `--actions`, `--prompt`, and `--schema`. Crawl accepts its narrower
-per-page options through `--scrape-options`, for example
-`'{"actions":[{"action":"click","selector":"#more"}]}'`; it has no `--actions`, `--prompt`, or
-`--schema` flags. Read [references/endpoints.md](references/endpoints.md) for supported fields,
+Scrape and batch accept `--actions`. Crawl accepts its narrower per-page options through
+`--scrape-options`, for example `'{"actions":[{"action":"click","selector":"#more"}]}'`; it has no
+`--actions` flag. Read [references/endpoints.md](references/endpoints.md) for supported fields,
 wire casing, actions, output formats, and constraints; MCP arguments follow the tool schema.
 
 ## Background jobs and results

@@ -28,9 +28,9 @@ SCRAPE_OUTPUTS = (
     "clean_html",
     "links",
     "markdown",
+    "clean_markdown",
     "screenshot",
     "screenshot_full_page",
-    "json",
 )
 CRAWL_OUTPUTS = ("markdown", "html", "clean_html", "links", "screenshot")
 PROXY_STRATEGIES = ("auto", "basic", "premium")
@@ -38,8 +38,8 @@ DATA_KEY_EXTENSION = {
     "html_body": "html",
     "clean_html": "html",
     "markdown": "md",
+    "clean_markdown": "md",
     "links": "txt",
-    "json": "json",
 }
 SCRAPE_FIELDS = frozenset(
     {
@@ -55,8 +55,6 @@ SCRAPE_FIELDS = frozenset(
         "session",
         "tag",
         "actions",
-        "prompt",
-        "schema",
     }
 )
 CRAWL_FIELDS = frozenset(
@@ -295,13 +293,6 @@ def scrape_options(args: argparse.Namespace) -> dict:
         if not isinstance(actions, list):
             die("--actions must be a JSON array")
         body["actions"] = actions
-    if args.prompt:
-        body["prompt"] = args.prompt
-    schema = json_arg(args.schema)
-    if schema is not None:
-        body["schema"] = schema
-    if "json" in outputs and not (args.prompt or schema is not None):
-        die("--output json requires --prompt and/or --schema")
     if js_render is False and (
         actions or any(o.startswith("screenshot") for o in outputs)
     ):
@@ -362,6 +353,11 @@ def cmd_scrape(args: argparse.Namespace) -> None:
     print(f"session_id   {payload.get('session_id')}")
     print(f"request_id   {payload.get('request_id')}")
     print(f"site_tier    {payload.get('site_tier')}")
+    credits_used = (payload.get("meta_data") or {}).get("credits_used")
+    if credits_used is not None:
+        print(f"credits_used {credits_used}")
+    if payload.get("partial"):
+        print(f"partial      {payload.get('partial_reason') or 'true'}")
     if geolocation:
         location = ", ".join(
             str(v) for v in (geolocation.get("city"), geolocation.get("country")) if v
@@ -687,8 +683,6 @@ def add_scrape_options(parser: argparse.ArgumentParser) -> None:
         "--tag", action="append", help="repeatable/comma-separated labels"
     )
     parser.add_argument("--actions", help="JSON array of page actions, or @file")
-    parser.add_argument("--prompt", help="extraction prompt for --output json")
-    parser.add_argument("--schema", help="extraction schema as JSON or @file")
 
 
 def add_wait_options(parser: argparse.ArgumentParser) -> None:

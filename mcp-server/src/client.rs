@@ -22,7 +22,6 @@ pub const SCRAPE_OUTPUTS: &[&str] = &[
     "clean_markdown",
     "screenshot",
     "screenshot_full_page",
-    "json",
 ];
 pub const CRAWL_OUTPUTS: &[&str] = &[
     "markdown",
@@ -215,8 +214,6 @@ pub struct ScrapeOptions<'a> {
     pub geolocation: Option<&'a str>,
     pub tag: Option<&'a TagInput>,
     pub actions: Option<&'a [Value]>,
-    pub prompt: Option<&'a str>,
-    pub schema: Option<&'a Value>,
     pub timeout: Option<u64>,
     pub wait_selector: Option<&'a str>,
     pub wait_ms: Option<u64>,
@@ -307,21 +304,6 @@ pub fn build_scrape_options(options: ScrapeOptions<'_>) -> Result<Map<String, Va
             return Err(invalid("actions must be a list of action objects"));
         }
         body.insert("actions".into(), json!(actions));
-    }
-    if let Some(prompt) = options.prompt.map(str::trim).filter(|p| !p.is_empty()) {
-        if prompt.len() > 16_384 {
-            return Err(invalid("prompt is too long (max 16384 characters)"));
-        }
-        body.insert("prompt".into(), json!(prompt));
-    }
-    if let Some(schema) = options.schema {
-        body.insert("schema".into(), schema.clone());
-    }
-    if outputs.iter().any(|o| o == "json")
-        && !body.contains_key("prompt")
-        && !body.contains_key("schema")
-    {
-        return Err(invalid("output json requires prompt and/or schema"));
     }
     let browser_needed = actions.is_some()
         || options
@@ -581,7 +563,6 @@ fn extension_for(data_key: &str) -> &'static str {
     match data_key {
         "html_body" | "clean_html" => "html",
         "markdown" => "md",
-        "json" => "json",
         _ => "txt",
     }
 }
@@ -681,8 +662,6 @@ mod tests {
             geolocation: None,
             tag: None,
             actions: None,
-            prompt: None,
-            schema: None,
             timeout: None,
             wait_selector: None,
             wait_ms: None,
@@ -707,17 +686,6 @@ mod tests {
         let expected: Map<String, Value> =
             serde_json::from_value(json!({"output": ["html"]})).unwrap();
         assert_eq!(body, expected);
-    }
-
-    #[test]
-    fn json_output_requires_prompt_or_schema() {
-        let outputs = vec!["json".to_string()];
-        let error = build_scrape_options(ScrapeOptions {
-            output: Some(&outputs),
-            ..base_options()
-        })
-        .unwrap_err();
-        assert!(error.to_string().contains("prompt and/or schema"));
     }
 
     #[test]

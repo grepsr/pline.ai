@@ -7,7 +7,7 @@ The plugin bundles two things:
 - **The pline.ai MCP server**, hosted at `https://mcp.pline.ai/mcp`. It works wherever Claude
   supports remote MCP servers, including claude.ai, Cowork, and Claude Code.
 - **The `pline-ai` agent skill**, which teaches Claude when to use each tool, how to scope crawls,
-  reuse scrape sessions, extract structured JSON, and follow long-running jobs to completion.
+  reuse scrape sessions, and follow long-running jobs to completion.
 
 ## Getting started
 
@@ -28,7 +28,7 @@ workspace's pline.ai plan.
 
 | Tool | What it does |
 |---|---|
-| `scrape` | Fetch one page as Markdown, HTML, a screenshot, or JSON extracted to a prompt or schema |
+| `scrape` | Fetch one page as Markdown, HTML, or a screenshot |
 | `batch_scrape_start`, `batch_scrape_status`, `batch_scrape_cancel` | Scrape a list of URLs as a background job |
 | `crawl_start`, `crawl_status`, `crawl_cancel` | Crawl a site as a background job |
 | `map_site` | Discover a site's URLs |
@@ -40,7 +40,7 @@ The server also provides the `pline://guide` and `pline://reference` resources.
 ## Example prompts
 
 - "Scrape https://example.com as Markdown."
-- "Extract the product name and price from this page as JSON."
+- "Get the product name and price from this page."
 - "Map the URLs on https://example.com, then scrape the pricing page."
 - "Crawl the docs section of https://example.com, at most 50 pages, and summarize it."
 
