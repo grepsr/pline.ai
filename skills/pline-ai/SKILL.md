@@ -50,8 +50,11 @@ To pull fields out of a page, fetch Markdown or HTML and work from that content.
 response reports what it cost in `meta_data.credits_used`.
 
 Reuse `--session-file` for repeated requests to one site; use one file per site and account.
-Do not issue parallel calls with the same session. MCP remembers sessions automatically;
-use `new_session=true` only when a fresh identity is needed.
+Do not issue parallel calls with the same session. MCP remembers sessions automatically
+(`sessions_list` is that process-local map); use `new_session=true` only when a fresh identity
+is needed. For workspace saved logins from the Pline extension, use MCP
+`imported_sessions_list`, then pass the chosen `imp_*` `session_id` to `scrape` when a page
+seems to need authentication.
 
 Scrape and batch accept `--actions`. Crawl accepts its narrower per-page options through
 `--scrape-options`, for example `'{"actions":[{"action":"click","selector":"#more"}]}'`; it has no

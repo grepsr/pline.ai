@@ -64,7 +64,25 @@ logged-in state alive across calls.
 - One registrable domain per session. A different domain on the same id returns `400`.
 - No parallelism inside a session. The server serializes same-host calls locally so parallel tool
   calls do not collide; to scrape a site in parallel at scale, use a batch job.
-- `sessions_list` shows what the server currently remembers.
+- `sessions_list` shows what this MCP process currently remembers (ephemeral host → session map).
+  It is not your workspace's saved logins.
+
+### Imported browser sessions (saved logins)
+
+Workspace/team-scoped logins saved from the Pline browser extension live as imported sessions
+(`imp_*` ids). They are shared with the workspace behind the API key, not private to one person.
+They are separate from the process-local map above.
+
+- Call `imported_sessions_list` to page through this workspace/team's imports (`limit`, `cursor`).
+  Each row includes `session_id`, `name`, `bound_host`, dates, `login_status`, and `status`.
+- When a page looks like it needs a login and you do not already have a session id, list imports,
+  pick a row whose `bound_host` matches the site, then call `scrape` (or `batch_scrape_start`) with
+  that `session_id`.
+- Expired or expiring rows still appear — read `login_status` / `status` before relying on them.
+  Invalid, foreign, or wrong-domain ids fail loudly on scrape (`404` / `400`); there is no silent
+  fallback.
+- An empty list means nothing is saved for this workspace yet; import from the extension or app,
+  then list again.
 
 ## Crawl and batch jobs
 
