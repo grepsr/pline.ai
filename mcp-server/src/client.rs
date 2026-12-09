@@ -419,6 +419,23 @@ impl PlineClient {
         Ok(Self { http })
     }
 
+    pub async fn list_imported_sessions(
+        &self,
+        api_key: &str,
+        limit: Option<u32>,
+        cursor: Option<&str>,
+    ) -> Result<Value> {
+        let mut query: Vec<(&str, String)> = Vec::new();
+        if let Some(limit) = limit {
+            query.push(("limit", limit.to_string()));
+        }
+        if let Some(cursor) = cursor.map(str::trim).filter(|cursor| !cursor.is_empty()) {
+            query.push(("cursor", cursor.to_string()));
+        }
+        self.request(api_key, "GET", "/session/import", None, &query, &[])
+            .await
+    }
+
     pub async fn request(
         &self,
         api_key: &str,

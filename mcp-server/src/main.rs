@@ -41,7 +41,8 @@ client-rendered, false for plain HTML/API targets where cheap-and-fast beats esc
 - Leave `proxy_strategy` unset (auto). Pin `basic` for open sites to save cost, `premium` \
 only when a site keeps failing and the caller accepts higher cost.
 - Sessions are the main cost lever: the server remembers the session per host and reuses it. Do not pass \
-`new_session=true` unless a fresh identity is actually wanted.
+`new_session=true` unless a fresh identity is actually wanted. For a saved login from the Pline \
+extension, call `imported_sessions_list`, then pass that `session_id` to `scrape`.
 - Prefer `markdown` for reading or LLM input; `html` only when markup matters. Pass `save_dir` for \
 anything but small pages when the server runs locally.
 - Quote `request_id` when reporting a problem. Read `pline://guide` for the full guidance and \
@@ -538,6 +539,20 @@ struct SearchParams {
 #[derive(Debug, Deserialize, JsonSchema)]
 struct NoParams {}
 
+#[derive(Debug, Deserialize, JsonSchema)]
+struct ImportedSessionsListParams {
+    /// Passed through to the API as `limit` (omit for the API default page size).
+    #[serde(default)]
+    limit: Option<u32>,
+    /// `next_cursor` from the previous page; omit for the first page.
+    #[serde(default)]
+    cursor: Option<String>,
+}
+
+const EMPTY_IMPORTED_SESSIONS_MESSAGE: &str = "\
+No imported browser sessions for this workspace/team. Imports are shared with the workspace, \
+not private to one person. Import one from the Pline browser extension or app, then list again.";
+
 #[derive(Clone)]
 pub struct PlineServer {
     api: Arc<PlineClient>,
@@ -813,6 +828,8 @@ impl PlineServer {
     }
 
     /// Return the host -> session_id map this server is reusing for you. Empty until the first scrape.
+    /// This is process-local warm reuse, not your workspace's saved browser logins — use
+    /// `imported_sessions_list` for those.
     #[tool(
         name = "sessions_list",
         annotations(
@@ -830,6 +847,53 @@ impl PlineServer {
         let sessions: HashMap<String, String> = self.sessions.snapshot(&key).await;
         ok(json!(sessions))
     }
+
+    /// List this workspace/team's imported browser sessions (saved logins from the Pline extension).
+    ///
+    /// Returns the API page: `sessions` (full detail including name, bound_host, dates,
+    /// login_status, status) and `next_cursor`. Sessions are scoped to the API key's workspace/team
+    /// (shared with teammates), not private to one person. Pass a session's `session_id` (starts
+    /// with `imp_`) to `scrape` or `batch_scrape_start` to reuse that login. When the page needs
+    /// authentication and you do not already have a session id, call this tool, pick a matching
+    /// host, then scrape with that id. Does not replace `sessions_list`, which only shows
+    /// process-local reuse.
+    ///
+    /// API: GET /session/import
+    #[tool(
+        name = "imported_sessions_list",
+        annotations(
+            title = "List imported browser sessions",
+            read_only_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn imported_sessions_list(
+        &self,
+        extensions: Extensions,
+        Parameters(params): Parameters<ImportedSessionsListParams>,
+    ) -> CallToolResult {
+        let key = api_key_or_return!(extensions);
+        match self
+            .api
+            .list_imported_sessions(&key, params.limit, params.cursor.as_deref())
+            .await
+        {
+            Ok(payload) => imported_sessions_list_result(payload),
+            Err(error) => tool_error(error),
+        }
+    }
+}
+
+fn imported_sessions_list_result(payload: Value) -> CallToolResult {
+    let empty = payload
+        .get("sessions")
+        .and_then(Value::as_array)
+        .is_some_and(|sessions| sessions.is_empty());
+    let mut result = ok(payload);
+    if empty {
+        result.content = vec![ContentBlock::text(EMPTY_IMPORTED_SESSIONS_MESSAGE)];
+    }
+    result
 }
 
 impl PlineServer {
