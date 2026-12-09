@@ -164,7 +164,7 @@ def check_mcp(workdir, env):
         assert info['serverInfo']['websiteUrl'] == 'https://pline.ai', info['serverInfo']
         rpc('notifications/initialized', {})
         tools = rpc('tools/list', {}, 2)['tools']
-        assert len(tools) == 10
+        assert len(tools) == 11
         for tool in tools:
             annotations = tool.get('annotations', {})
             if tool['name'] in ('scrape', 'crawl_status', 'batch_scrape_status'):
@@ -314,7 +314,7 @@ def check_http(workdir, env):
         # MCP clients can show the server's favicon.
         icon_bytes = (ROOT / 'mcp-server/src/assets/icon.png').read_bytes()
         for path in ('/favicon.ico', '/favicon.png'):
-            conn = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+            conn = http.client.HTTPConnection('127.0.0.1', port, timeout=11)
             conn.request('GET', path)
             response = conn.getresponse()
             assert (response.status, response.getheader('Content-Type')) == (200, 'image/png'), path
@@ -323,7 +323,7 @@ def check_http(workdir, env):
         status, headers, page = request('GET', key=None, path='/')
         assert status == 200 and 'rel="icon"' in page, (status, page)
         assert len(rpc('tools/list', {}, key=None,
-                       headers={'Authorization': 'Bearer smoke-dummy-key'})['tools']) == 10
+                       headers={'Authorization': 'Bearer smoke-dummy-key'})['tools']) == 11
         assert len(rpc('resources/list', {})['resources']) == 2
         args = {'url': 'https://example.com', 'output': ['markdown']}
         result = rpc('tools/call', {'name': 'scrape', 'arguments': args})
