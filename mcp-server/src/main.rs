@@ -850,15 +850,9 @@ impl PlineServer {
 
     /// List this workspace/team's imported browser sessions (saved logins from the Pline extension).
     ///
-    /// Returns the API page: `sessions` (full detail including name, bound_host, dates,
-    /// login_status, status) and `next_cursor`. Sessions are scoped to the API key's workspace/team
-    /// (shared with teammates), not private to one person. Pass a session's `session_id` (starts
-    /// with `imp_`) to `scrape` or `batch_scrape_start` to reuse that login. When the page needs
-    /// authentication and you do not already have a session id, call this tool, pick a matching
-    /// host, then scrape with that id. Does not replace `sessions_list`, which only shows
-    /// process-local reuse.
-    ///
-    /// API: GET /session/import
+    /// Returns `sessions` and `next_cursor` (GET /session/import). Shared with the workspace, not
+    /// private to one person. Pass an `imp_*` `session_id` to `scrape` or `batch_scrape_start`.
+    /// Distinct from `sessions_list`, which is only process-local warm reuse.
     #[tool(
         name = "imported_sessions_list",
         annotations(
