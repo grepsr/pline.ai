@@ -1,6 +1,6 @@
 [package]
 name = "pline-mcp"
-version = "0.3.14"
+version = "0.3.15"
 edition = "2021"
 repository = "https://github.com/grepsr/pline.ai"
 license = "MIT"
