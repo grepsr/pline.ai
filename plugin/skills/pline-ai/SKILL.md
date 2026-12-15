@@ -23,7 +23,6 @@ The server documents itself: read the `pline://guide` resource for usage guidanc
 | Discover URLs only | `map_site` |
 | Search results | `search` |
 | Remembered sessions (process-local) | `sessions_list` |
-| Imported browser sessions (workspace saved logins) | `imported_sessions_list` |
 
 Prefer a batch for known URLs. Size an unknown site with `map_site` before crawling and establish a
 page limit within the user's requested scope before starting a large paid job.
@@ -38,12 +37,8 @@ To pull fields out of a page, fetch Markdown or HTML and work from that content.
 response reports what it cost in `meta_data.credits_used`.
 
 The server remembers a session per host and reuses it automatically; pass `new_session=true` only
-when a fresh identity is needed. Do not issue parallel calls that share one session.
+when the user wants a separate session that shares no cookies with earlier requests. Do not issue parallel calls that share one session.
 `sessions_list` shows that process-local map only.
-
-For a saved login from the Pline extension, call `imported_sessions_list`, pick a matching
-`session_id` (`imp_*`), and pass it to `scrape`. When a page seems to need authentication and you
-do not already have a session id, list imports first; the server does not auto-inject one.
 
 Scrape and batch accept `actions`. Crawl takes per-page options such as `actions`, `output`, and
 `js_render` directly.
