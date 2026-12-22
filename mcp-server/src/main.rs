@@ -5,7 +5,7 @@ mod client;
 mod http_server;
 mod openapi;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use rmcp::handler::server::wrapper::Parameters;
@@ -256,6 +256,12 @@ struct FetchOptions {
     #[serde(default)]
     #[schemars(schema_with = "request_body_schema")]
     body: Option<Value>,
+    /// Extra HTTP headers to send to the site for this request, e.g. {"lat":"28.4133","lon":"77.0728"}
+    /// to pick a store location, or {"Content-Type":"application/json"} for a JSON API. A rendered
+    /// page sends them to other hosts too, so never include secrets. User-Agent, Host, Sec-*,
+    /// Proxy-*, Authorization, and Cookie are rejected.
+    #[serde(default)]
+    headers: Option<BTreeMap<String, String>>,
 }
 
 /// `body` for POST/PUT/DELETE targets: a JSON object or a raw string.
@@ -278,6 +284,7 @@ impl FetchOptions {
             wait_ms: self.wait_ms,
             method: self.method.map(HttpMethod::as_str).unwrap_or("GET"),
             body: self.body.as_ref(),
+            headers: self.headers.as_ref(),
         }
     }
 }
@@ -463,6 +470,9 @@ struct CrawlStartParams {
     /// Extra settle wait in milliseconds per browser-rendered page (0-60000).
     #[serde(default)]
     wait_ms: Option<u64>,
+    /// Extra HTTP headers sent with every page fetch. Same rules as on scrape.
+    #[serde(default)]
+    headers: Option<BTreeMap<String, String>>,
     /// Address notified when the crawl completes.
     #[serde(default)]
     email: Option<String>,
@@ -1162,6 +1172,9 @@ impl PlineServer {
                 ));
             }
             per_page.insert("wait_ms".into(), json!(wait_ms));
+        }
+        if let Some(headers) = params.headers.filter(|headers| !headers.is_empty()) {
+            per_page.insert("headers".into(), json!(headers));
         }
         if !params.only_main_content {
             per_page.insert("only_main_content".into(), json!(false));

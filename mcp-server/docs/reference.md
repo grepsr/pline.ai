@@ -15,8 +15,7 @@ rather than silently ignored:
 | `POST /batch/scrape` | batch-only fields are camelCase; shared scrape options are snake_case (legacy camelCase aliases are accepted) |
 | `GET /serp` | snake_case query params |
 
-Only the fields listed in this document are part of the interface. Request headers are not
-caller-controlled.
+Only the fields listed in this document are part of the interface.
 
 ---
 
@@ -31,6 +30,7 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `url` | string | — | required, absolute `http`/`https`, ≤2048 chars |
 | `method` | string | `"GET"` | `GET`, `POST`, `PUT`, `DELETE`. Browser-rendered requests are `GET`-only |
 | `body` | object \| string | — | not allowed with `GET`, not allowed with browser rendering |
+| `headers` | object | `{}` | extra HTTP headers sent to the site, see below |
 | `js_render` | bool \| omitted | omitted | tri-state, see below |
 | `proxy_strategy` | string | `"auto"` | `auto`, `basic`, `premium`, see below |
 | `output` | string[] | `["html"]` | see output table; must be a list, not a bare string |
@@ -42,6 +42,13 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `timeout` | int | — | milliseconds, 1000–60000 |
 | `wait_selector` | string | — | CSS selector to wait for in browser mode |
 | `wait_ms` | int | — | extra browser settle wait, 0–60000 ms |
+
+**`headers`** maps header names to string values (≤50 headers, ≤16384 bytes in total), for sites that
+choose content by header. For example `{"lat": "28.4133", "lon": "77.0728"}` selects a store on some
+grocery sites, and `{"Content-Type": "application/json"}` marks a JSON `body`. They apply to that
+request only and are not saved in the session. Rendered pages send them with every request they make,
+including to other hosts, so do not put secrets in them. `Authorization`, `Cookie`, and headers
+pline.ai manages (`User-Agent`, `Host`, `Sec-*`, `Proxy-*`, and similar) return `422`.
 
 **`js_render`** constrains which fetch modes are eligible; it is not a mode selection.
 
@@ -181,7 +188,7 @@ Link-following crawl. Runs in the background, survives restarts, returns `202` i
 
 `scrape` is forwarded to each page fetch and accepts the shared `POST /scrape` options with the same
 names and meaning, including `output`, `js_render`, `proxy_strategy`, `geolocation`,
-`only_main_content`, `actions`, `tag`, `timeout`, `wait_selector`, and `wait_ms`. The
+`only_main_content`, `headers`, `actions`, `tag`, `timeout`, `wait_selector`, and `wait_ms`. The
 crawler sets `url`, `method`, and `output` itself (`body` is dropped). `scrape.output` may be used
 instead of the top-level `output` with the same format names as `/scrape`; when both are present,
 top-level `output` wins.
@@ -223,6 +230,7 @@ returns `202` immediately.
 | `limit` | int | `10000` | 1–10000 |
 | `method` | string | `"GET"` | |
 | `body` | object \| string | — | same rules as `/scrape` |
+| `headers` | object | `{}` | same rules as `/scrape`; sent with every URL |
 | `js_render` | bool \| omitted | omitted | same tri-state and name as `/scrape` |
 | `proxy_strategy` | string | `"auto"` | same values and name as `/scrape` |
 | `output` | string[] | `["html"]` | same values and rules as `/scrape` |
