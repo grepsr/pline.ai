@@ -34,6 +34,9 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
   requires. Pin `basic` for sites you know are open to keep cost down; pin `premium`
   when a site keeps failing under `auto` and the user accepts the higher cost.
 - `geolocation`: fetch the page as a visitor from that country.
+- `headers`: extra HTTP headers for this request, for sites that choose content by header (a store
+  location, an API version). They are not remembered by the session, so pass them on every call that
+  needs them. Never put secrets in them.
 - `actions`: click/type/scroll before capture. Any action implies a browser and `GET` only.
 - `timeout`: per-request deadline in milliseconds (1000-60000). `wait_selector` and `wait_ms` add
   browser rendering waits; those controls require a browser-capable `GET` request.
@@ -100,7 +103,7 @@ Scope a crawl before starting it: `limit` (max pages, ≤10000), `include_paths`
 (regex on the path), `max_discovery_depth`, `allow_subdomains`, `sitemap`. An unscoped crawl of a
 large site burns credits fast; confirm the scope with the user when the target looks big, and prefer
 `map_site` to size it up first. Both job tools accept fetch controls such as `js_render`,
-`proxy_strategy`, `geolocation`, `timeout`, `wait_selector`, and `wait_ms`. Crawl also accepts
+`proxy_strategy`, `geolocation`, `headers`, `timeout`, `wait_selector`, and `wait_ms`. Crawl also accepts
 `ignore_robots_txt`, webhook headers/metadata/event selection, and workflow timeout settings. Crawl
 uses the API default limit of 10000; set `limit` explicitly after sizing up a large site.
 
@@ -118,8 +121,8 @@ fetch each result page: best-effort, and one extra credit per page attempted.
 
 Only these five endpoints are available. How pline.ai obtains a page beyond the documented
 fields is not part of this interface. Do not speculate about it or describe it to the user. The
-levers you have are `js_render`, `proxy_strategy`, `geolocation`, `actions`, timeout and wait fields,
-and a reused session. Request headers are not exposed here.
+levers you have are `js_render`, `proxy_strategy`, `geolocation`, `headers`, `actions`, timeout and
+wait fields, and a reused session.
 
 ## Failures
 

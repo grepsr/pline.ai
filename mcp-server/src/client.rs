@@ -1,7 +1,7 @@
 //! HTTP client for the exposed pline.ai API surface, plus request-shape validation that
 //! mirrors the service so bad combinations fail locally with a clear message.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -219,6 +219,7 @@ pub struct ScrapeOptions<'a> {
     pub wait_ms: Option<u64>,
     pub method: &'a str,
     pub body: Option<&'a Value>,
+    pub headers: Option<&'a BTreeMap<String, String>>,
 }
 
 /// Builds the shared snake_case scrape options used by `/scrape` and `/batch/scrape`.
@@ -250,6 +251,9 @@ pub fn build_scrape_options(options: ScrapeOptions<'_>) -> Result<Map<String, Va
             return Err(invalid("body must be a JSON object or a string"));
         }
         body.insert("body".into(), payload.clone());
+    }
+    if let Some(headers) = options.headers.filter(|headers| !headers.is_empty()) {
+        body.insert("headers".into(), json!(headers));
     }
     if let Some(timeout) = options.timeout {
         if !(1_000..=60_000).contains(&timeout) {
@@ -684,6 +688,7 @@ mod tests {
             wait_ms: None,
             method: "GET",
             body: None,
+            headers: None,
         }
     }
 
@@ -731,6 +736,24 @@ mod tests {
         assert_eq!(body["js_render"], json!(true));
         assert_eq!(body["proxy_strategy"], json!("basic"));
         assert_eq!(body["geolocation"], json!("US"));
+    }
+
+    #[test]
+    fn request_headers_are_forwarded_and_omitted_when_empty() {
+        let headers = BTreeMap::from([("lat".to_string(), "28.4133".to_string())]);
+        let body = build_scrape_options(ScrapeOptions {
+            headers: Some(&headers),
+            ..base_options()
+        })
+        .unwrap();
+        assert_eq!(body["headers"], json!({"lat": "28.4133"}));
+
+        let body = build_scrape_options(ScrapeOptions {
+            headers: Some(&BTreeMap::new()),
+            ..base_options()
+        })
+        .unwrap();
+        assert!(body.get("headers").is_none());
     }
 
     #[test]
