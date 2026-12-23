@@ -23,6 +23,10 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
 - `output`: `html` (default), `clean_html`, `links`, `markdown`, `clean_markdown`, `screenshot`,
   `screenshot_full_page`, in any combination. Prefer `markdown` when the content is for
   reading or for an LLM; `html` only when markup matters.
+- `output: ["network"]` with `network_urls` returns the API responses a page loads in the background,
+  usually the raw JSON behind what it shows. Prefer it over parsing HTML when a site fills its page
+  from an API. If you do not know the API address, start with `["*://*/api/*", "*://*/graphql*"]`,
+  then narrow it. It always uses a browser and is not available for batches or crawls.
 - `js_render` is a three-way choice. **Leave it unset** and pline.ai decides per page,
   escalating to a browser only when a plain fetch comes back empty or as a JavaScript shell. `true`
   forces a browser from the start; use it when you already know the content is built client-side.
@@ -46,7 +50,7 @@ before a crawl is a good habit: it shows what a crawl would hit, for one cheap c
 - `request_id`: your own correlation id, echoed back as `request_id`.
 
 The response is a flat object: `data` (keyed by output: `html_body`, `clean_html`, `links`,
-`markdown`, `clean_markdown`, `screenshot`, `screenshot_full_page`), `status` (the page's HTTP status),
+`markdown`, `clean_markdown`, `screenshot`, `screenshot_full_page`, `network`, `network_matched`), `status` (the page's HTTP status),
 `meta_data.credits_used` (credits charged for this request), `final_url`, `session_id`,
 `request_id`, `effective_geolocation`, `site_tier`, `proxy_tier`, and `partial`/`partial_reason`
 when the page was still loading at the deadline. To pull fields out of a page, fetch `markdown`
