@@ -76,9 +76,18 @@ pline.ai manages (`User-Agent`, `Host`, `Sec-*`, `Proxy-*`, and similar) return 
 | `clean_markdown` | `clean_markdown` | Markdown with links, URLs, and images removed |
 | `screenshot` | `screenshot` | temporary signed image URL, viewport only |
 | `screenshot_full_page` | `screenshot_full_page` | temporary signed image URL, full page |
+| `network` | `network`, `network_matched` | API responses whose URL matches `network_urls`; `scrape` only |
 
 Rules: `screenshot` and `screenshot_full_page` are mutually exclusive. Screenshot output requires a
 browser, so it cannot be combined with `js_render: false`.
+
+`network` needs `network_urls`: 1-10 full-URL patterns starting with `http://`, `https://`, or
+`*://`, where `*` matches any characters. Each entry of `data.network` has `url`, `method`,
+`status`, `content_type`, and `body` (text). The first 15 matches are returned;
+`data.network_matched` counts them all. A body over 2 MiB, or past 8 MiB in total, is `null` with a
+`body_omitted_reason`. Request headers and cookies are never returned, and calls
+made inside iframes from another site are not captured. It needs a browser and method
+`GET`. `max_chars` is shared across the bodies, so the list always stays complete.
 
 ### Actions
 

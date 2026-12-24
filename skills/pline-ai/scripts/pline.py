@@ -31,6 +31,7 @@ SCRAPE_OUTPUTS = (
     "clean_markdown",
     "screenshot",
     "screenshot_full_page",
+    "network",
 )
 CRAWL_OUTPUTS = ("markdown", "html", "clean_html", "links", "screenshot")
 PROXY_STRATEGIES = ("auto", "basic", "premium")
@@ -40,6 +41,7 @@ DATA_KEY_EXTENSION = {
     "markdown": "md",
     "clean_markdown": "md",
     "links": "txt",
+    "network": "json",
 }
 SCRAPE_FIELDS = frozenset(
     {
@@ -271,6 +273,11 @@ def scrape_options(args: argparse.Namespace) -> dict:
     """Shared /scrape and /batch/scrape option builder (snake_case keys)."""
     outputs = validate_outputs(csv_list(args.output) or ["html"], SCRAPE_OUTPUTS)
     body: dict = {"output": outputs}
+    network_urls = getattr(args, "network_url", None) or []
+    if ("network" in outputs) != bool(network_urls):
+        die("--output network and --network-url must be used together, and only on scrape")
+    if network_urls:
+        body["network_urls"] = network_urls
     if args.method and args.method != "GET":
         body["method"] = args.method
     payload_body = json_arg(args.body)
@@ -294,10 +301,10 @@ def scrape_options(args: argparse.Namespace) -> dict:
             die("--actions must be a JSON array")
         body["actions"] = actions
     if js_render is False and (
-        actions or any(o.startswith("screenshot") for o in outputs)
+        actions or any(o.startswith(("screenshot", "network")) for o in outputs)
     ):
         die(
-            "--no-js-render cannot be combined with --actions or screenshot output (they need a browser)"
+            "--no-js-render cannot be combined with --actions, screenshot, or network output (they need a browser)"
         )
     return body
 
@@ -306,7 +313,7 @@ def save_scrape_data(data: dict, directory: str) -> list[str]:
     os.makedirs(directory, exist_ok=True)
     written = []
     for key, value in data.items():
-        if key.startswith("screenshot"):
+        if key.startswith("screenshot") or isinstance(value, int):
             continue
         extension = DATA_KEY_EXTENSION.get(key, "txt")
         path = os.path.join(directory, f"{key}.{extension}")
@@ -724,6 +731,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scrape.add_argument(
         "--save", metavar="DIR", help="write each output to a file in DIR"
+    )
+    scrape.add_argument(
+        "--network-url",
+        action="append",
+        metavar="PATTERN",
+        help="repeatable; URL pattern for --output network, e.g. 'https://api.example.com/*'",
     )
     add_scrape_options(scrape)
     add_common(scrape)

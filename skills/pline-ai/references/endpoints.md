@@ -36,6 +36,7 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `js_render` | bool \| omitted | omitted | tri-state, see below |
 | `proxy_strategy` | string | `"auto"` | `auto`, `basic`, `premium`, see below |
 | `output` | string[] | `["html"]` | see output table; must be a list, not a bare string |
+| `network_urls` | string[] | — | 1–10 URL patterns, required with `network` output, see below |
 | `only_main_content` | bool | `true` | strip nav/footer/ads from cleaned outputs |
 | `geolocation` | string | — | fetch as a visitor from this 2-letter ISO country, e.g. `"US"` |
 | `session_id` | string | generated | alias `session`; see Sessions |
@@ -49,7 +50,7 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 - `true`: a browser is required from the first attempt. Use when the content is known to be built
   client-side.
 - `false`: a browser is forbidden. Cheapest and fastest, but fails instead of escalating. Rejected
-  with `422` when combined with `actions` or screenshot output.
+  with `422` when combined with `actions`, screenshot, or `network` output.
 
 **`proxy_strategy`** selects the access-strength tier, in ascending cost.
 
@@ -67,6 +68,14 @@ Synchronous. Returns `200` with the page, or an error status. Server-side budget
 | `markdown` | `markdown` | Markdown conversion, good LLM input |
 | `screenshot` | `screenshot` | temporary signed image URL, viewport only |
 | `screenshot_full_page` | `screenshot_full_page` | temporary signed image URL, full page |
+| `network` | `network`, `network_matched` | API responses whose URL matches `network_urls`; `/scrape` only |
+
+`network` returns the responses a page loads in the background, usually raw JSON. Each
+`network_urls` pattern is a full URL starting with `http://`, `https://`, or `*://`, where `*`
+matches any characters. Entries have `url`, `method`, `status`, `content_type`, and `body` (text).
+The first 15 matches are returned and `network_matched` counts them all. A body over 2 MiB, or past
+8 MiB in total, is `null` with a `body_omitted_reason`. Calls made inside iframes from another site
+are not captured. CLI: `--output network --network-url 'https://api.example.com/*'`.
 
 Rules: `screenshot` and `screenshot_full_page` are mutually exclusive. Screenshot output requires a
 browser, so it cannot be combined with `js_render: false`.

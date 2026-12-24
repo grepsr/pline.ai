@@ -211,13 +211,14 @@ fn default_num_results() -> u32 {
 struct FetchOptions {
     /// Formats to return, any combination of html, clean_html, links, markdown, clean_markdown, screenshot,
     /// screenshot_full_page. Default ["html"]. Returned under `data` as html_body, clean_html,
-    /// links, markdown, clean_markdown, screenshot, screenshot_full_page.
+    /// links, markdown, clean_markdown, screenshot, screenshot_full_page. scrape also accepts
+    /// network, which needs network_urls.
     #[serde(default)]
     output: Option<Vec<String>>,
     /// JavaScript rendering, three-way. Unset (default): the service decides, escalating to a browser
     /// only when a plain fetch comes back empty or as a JS shell. true: require a browser from the
     /// first attempt. false: forbid a browser; cheapest and fastest, fails instead of escalating.
-    /// false cannot be combined with actions, wait options, or screenshot output.
+    /// false cannot be combined with actions, wait options, screenshot output, or network output.
     #[serde(default)]
     js_render: Option<bool>,
     /// Access-strength tier in ascending cost. Unset/auto: start cheap and escalate only as far as
@@ -273,6 +274,7 @@ impl FetchOptions {
     fn as_scrape_options(&self) -> ScrapeOptions<'_> {
         ScrapeOptions {
             output: self.output.as_deref(),
+            network_urls: None,
             js_render: self.js_render,
             proxy_strategy: self.proxy_strategy.map(ProxyStrategy::as_str),
             only_main_content: self.only_main_content,
@@ -295,6 +297,13 @@ struct ScrapeParams {
     url: String,
     #[serde(flatten)]
     options: FetchOptions,
+    /// URL patterns for output "network", which returns the API responses (usually JSON) the page
+    /// loads in the background: 1-10 full-URL patterns starting with http://, https://, or *://,
+    /// where * matches anything, e.g. ["https://api.example.com/v1/*"] or ["*://*/graphql*"].
+    /// Returned as data.network, at most 15 responses, with data.network_matched counting all
+    /// matches. Always uses a browser. Add wait_ms or wait_selector if a slow call is missing.
+    #[serde(default)]
+    network_urls: Option<Vec<String>>,
     /// Explicit session id to reuse. Unset: the server reuses the session it remembers for this host.
     #[serde(default)]
     session_id: Option<String>,
@@ -912,7 +921,10 @@ impl PlineServer {
 
     async fn scrape_impl(&self, key: &str, params: ScrapeParams) -> client::Result<Value> {
         self.check_local_output(params.save_dir.as_deref())?;
-        let mut body = client::build_scrape_options(params.options.as_scrape_options())?;
+        let mut body = client::build_scrape_options(ScrapeOptions {
+            network_urls: params.network_urls.as_deref(),
+            ..params.options.as_scrape_options()
+        })?;
         let host = client::host_of(&params.url)?;
         body.insert("url".into(), json!(params.url.trim()));
         let headers: Vec<(&str, String)> = params
@@ -973,7 +985,16 @@ impl PlineServer {
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
-        if client::data_is_empty(&data) {
+        let no_network_match = data
+            .get("network")
+            .and_then(Value::as_array)
+            .is_some_and(Vec::is_empty);
+        if no_network_match {
+            response.insert(
+                "warning".into(),
+                json!("no response matched network_urls; check status, widen the patterns, or add wait_ms for slow calls"),
+            );
+        } else if client::data_is_empty(&data) {
             response.insert(
                 "warning".into(),
                 json!("data is empty; if js_render was unset retry with js_render=true"),

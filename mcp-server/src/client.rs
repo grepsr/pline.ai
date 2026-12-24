@@ -22,6 +22,7 @@ pub const SCRAPE_OUTPUTS: &[&str] = &[
     "clean_markdown",
     "screenshot",
     "screenshot_full_page",
+    "network",
 ];
 pub const CRAWL_OUTPUTS: &[&str] = &[
     "markdown",
@@ -208,6 +209,8 @@ pub fn host_of(url: &str) -> Result<String> {
 /// The `/scrape` options shared with `/batch/scrape` and (as a subset) with `/crawl`.
 pub struct ScrapeOptions<'a> {
     pub output: Option<&'a [String]>,
+    /// URL patterns for the `network` output, which only `/scrape` offers.
+    pub network_urls: Option<&'a [String]>,
     pub js_render: Option<bool>,
     pub proxy_strategy: Option<&'a str>,
     pub only_main_content: bool,
@@ -236,6 +239,16 @@ pub fn build_scrape_options(options: ScrapeOptions<'_>) -> Result<Map<String, Va
     )?;
     let mut body = Map::new();
     body.insert("output".into(), json!(outputs));
+    let network_requested = outputs.iter().any(|output| output == "network");
+    let network_urls = options.network_urls.unwrap_or_default();
+    if network_requested != !network_urls.is_empty() {
+        return Err(invalid(
+            "the network output and network_urls must be used together, and only on scrape",
+        ));
+    }
+    if network_requested {
+        body.insert("network_urls".into(), json!(network_urls));
+    }
     let method = options.method.trim().to_ascii_uppercase();
     if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "DELETE") {
         return Err(invalid("method must be GET, POST, PUT, or DELETE"));
@@ -314,18 +327,21 @@ pub fn build_scrape_options(options: ScrapeOptions<'_>) -> Result<Map<String, Va
             .wait_selector
             .is_some_and(|selector| !selector.trim().is_empty())
         || options.wait_ms.is_some_and(|wait_ms| wait_ms > 0)
-        || outputs.iter().any(|o| o.starts_with("screenshot"));
+        || outputs.iter().any(|o| o.starts_with("screenshot"))
+        || network_requested;
     if options.js_render == Some(false) && browser_needed {
         return Err(invalid(
-            "js_render=false cannot be combined with actions, wait options, or screenshot output; they need a browser",
+            "js_render=false cannot be combined with actions, wait options, screenshot output, or network output; they need a browser",
         ));
     }
     if browser_needed && method != "GET" {
-        return Err(invalid("actions and screenshots only support method GET"));
+        return Err(invalid(
+            "actions, screenshots, and network output only support method GET",
+        ));
     }
     if browser_needed && options.body.is_some() {
         return Err(invalid(
-            "body is not allowed with actions or screenshot output",
+            "body is not allowed with actions, screenshot output, or network output",
         ));
     }
     Ok(body)
@@ -584,6 +600,7 @@ fn extension_for(data_key: &str) -> &'static str {
     match data_key {
         "html_body" | "clean_html" => "html",
         "markdown" => "md",
+        "network" => "json",
         _ => "txt",
     }
 }
@@ -599,7 +616,7 @@ pub async fn save_scrape_data(
         .map_err(|error| PlineError::Transport(format!("create {directory}: {error}")))?;
     let mut written = Map::new();
     for (key, value) in data {
-        if key.starts_with("screenshot") {
+        if key.starts_with("screenshot") || value.is_number() {
             continue;
         }
         let path = target.join(format!("{key}.{}", extension_for(key)));
@@ -638,20 +655,21 @@ pub fn truncate_data(
     let mut clipped = Map::new();
     let mut truncated = Vec::new();
     for (key, value) in data {
+        if let ("network", Value::Array(responses)) = (key.as_str(), value) {
+            let (responses, any_clipped) = truncate_network_bodies(responses, max_chars);
+            clipped.insert(key.clone(), Value::Array(responses));
+            if any_clipped {
+                truncated.push(key.clone());
+            }
+            continue;
+        }
         let text = match value {
             Value::String(text) => text.clone(),
             other => other.to_string(),
         };
         let char_count = text.chars().count();
         if char_count > max_chars {
-            let head: String = text.chars().take(max_chars).collect();
-            clipped.insert(
-                key.clone(),
-                json!(format!(
-                    "{head}\n... [truncated {} chars; pass save_dir to get it all]",
-                    char_count - max_chars
-                )),
-            );
+            clipped.insert(key.clone(), json!(clip_text(&text, max_chars)));
             truncated.push(key.clone());
         } else {
             clipped.insert(key.clone(), value.clone());
@@ -660,12 +678,62 @@ pub fn truncate_data(
     (clipped, truncated)
 }
 
+fn clip_text(text: &str, max_chars: usize) -> String {
+    let head: String = text.chars().take(max_chars).collect();
+    format!(
+        "{head}\n... [truncated {} chars; pass save_dir to get it all]",
+        text.chars().count() - max_chars
+    )
+}
+
+/// Clips the captured bodies so together they fit `max_chars`, keeping the list itself intact.
+///
+/// Short bodies are returned whole and the long ones share what is left evenly, so one large
+/// response cannot hide the others.
+fn truncate_network_bodies(responses: &[Value], max_chars: usize) -> (Vec<Value>, bool) {
+    let mut lengths: Vec<usize> = responses
+        .iter()
+        .filter_map(|response| response["body"].as_str())
+        .map(|body| body.chars().count())
+        .collect();
+    lengths.sort_unstable();
+    let mut remaining = max_chars;
+    let mut body_limit = usize::MAX;
+    for (index, length) in lengths.iter().enumerate() {
+        let share = remaining / (lengths.len() - index);
+        if *length > share {
+            body_limit = share;
+            break;
+        }
+        remaining -= length;
+    }
+    let mut any_clipped = false;
+    let responses = responses
+        .iter()
+        .map(|response| {
+            let mut response = response.clone();
+            let clipped_body = response["body"]
+                .as_str()
+                .filter(|body| body.chars().count() > body_limit)
+                .map(|body| clip_text(body, body_limit));
+            if let Some(body) = clipped_body {
+                response["body"] = json!(body);
+                any_clipped = true;
+            }
+            response
+        })
+        .collect();
+    (responses, any_clipped)
+}
+
 pub fn data_is_empty(data: &Map<String, Value>) -> bool {
     data.values().all(|value| match value {
         Value::Null => true,
         Value::String(text) => text.trim().is_empty(),
         Value::Array(items) => items.is_empty(),
         Value::Object(map) => map.is_empty(),
+        // `network_matched` counts matches; it is not content.
+        Value::Number(_) => true,
         _ => false,
     })
 }
@@ -677,6 +745,7 @@ mod tests {
     fn base_options<'a>() -> ScrapeOptions<'a> {
         ScrapeOptions {
             output: None,
+            network_urls: None,
             js_render: None,
             proxy_strategy: None,
             only_main_content: true,
@@ -754,6 +823,77 @@ mod tests {
         })
         .unwrap();
         assert!(body.get("headers").is_none());
+    }
+
+    #[test]
+    fn network_output_and_its_patterns_go_together() {
+        let outputs = vec!["network".to_string()];
+        let patterns = vec!["https://api.example.com/*".to_string()];
+        let network = || ScrapeOptions {
+            output: Some(&outputs),
+            network_urls: Some(&patterns),
+            ..base_options()
+        };
+        let body = build_scrape_options(network()).unwrap();
+        assert_eq!(body["output"], json!(["network"]));
+        assert_eq!(body["network_urls"], json!(["https://api.example.com/*"]));
+
+        for rejected in [
+            ScrapeOptions {
+                network_urls: None,
+                ..network()
+            },
+            ScrapeOptions {
+                output: None,
+                ..network()
+            },
+            ScrapeOptions {
+                js_render: Some(false),
+                ..network()
+            },
+            ScrapeOptions {
+                method: "POST",
+                ..network()
+            },
+        ] {
+            assert!(build_scrape_options(rejected).is_err());
+        }
+    }
+
+    #[test]
+    fn truncation_keeps_the_network_list_and_every_short_body() {
+        let data: Map<String, Value> = serde_json::from_value(json!({
+            "network": [
+                {"url": "https://a.com/1", "body": "x".repeat(100)},
+                {"url": "https://a.com/2", "body": "short"},
+                {"url": "https://a.com/3", "body": null, "body_omitted_reason": "body_too_large"},
+            ],
+            "network_matched": 3,
+        }))
+        .unwrap();
+
+        let (clipped, truncated) = truncate_data(&data, 25);
+
+        assert_eq!(truncated, vec!["network".to_string()]);
+        let responses = clipped["network"].as_array().unwrap();
+        assert_eq!(responses.len(), 3);
+        assert_eq!(responses[0]["url"], "https://a.com/1");
+        let long_body = responses[0]["body"].as_str().unwrap();
+        assert!(long_body.starts_with(&format!("{}\n... [truncated 80 chars", "x".repeat(20))));
+        assert_eq!(responses[1]["body"], "short");
+        assert!(responses[2]["body"].is_null());
+        assert_eq!(clipped["network_matched"], 3);
+
+        let (unclipped, truncated) = truncate_data(&data, 105);
+        assert_eq!(unclipped, data);
+        assert!(truncated.is_empty());
+    }
+
+    #[test]
+    fn a_match_count_alone_is_not_content() {
+        let data: Map<String, Value> =
+            serde_json::from_value(json!({"network": [], "network_matched": 0})).unwrap();
+        assert!(data_is_empty(&data));
     }
 
     #[test]
